@@ -1,30 +1,3 @@
-/*
-===========================================================================
-
-Doom 3 GPL Source Code
-Copyright (C) 1999-2011 id Software LLC, a ZeniMax Media company. 
-
-This file is part of the Doom 3 GPL Source Code (?Doom 3 Source Code?).  
-
-Doom 3 Source Code is free software: you can redistribute it and/or modify
-it under the terms of the GNU General Public License as published by
-the Free Software Foundation, either version 3 of the License, or
-(at your option) any later version.
-
-Doom 3 Source Code is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-GNU General Public License for more details.
-
-You should have received a copy of the GNU General Public License
-along with Doom 3 Source Code.  If not, see <http://www.gnu.org/licenses/>.
-
-In addition, the Doom 3 Source Code is also subject to certain additional terms. You should have received a copy of these additional terms immediately following the terms and conditions of the GNU General Public License which accompanied the Doom 3 Source Code.  If not, please request a copy in writing from id Software at the address below.
-
-If you have questions concerning this license or the applicable additional terms, you may contact in writing id Software LLC, c/o ZeniMax Media Inc., Suite 120, Rockville, Maryland 20850 USA.
-
-===========================================================================
-*/
 
 #ifndef __LINKLIST_H__
 #define __LINKLIST_H__
@@ -110,7 +83,10 @@ Returns true if the list is empty.
 ================
 */
 template< class type >
-bool idLinkList<type>::IsListEmpty( void ) const {
+// RAVEN BEGIN
+// bdube: inlined
+ID_INLINE bool idLinkList<type>::IsListEmpty( void ) const {
+// RAVEN END
 	return head->next == head;
 }
 
@@ -122,7 +98,10 @@ Returns true if the node is in a list.  If called on the head of a list, will al
 ================
 */
 template< class type >
-bool idLinkList<type>::InList( void ) const {
+// RAVEN BEGIN
+// bdube: inlined
+ID_INLINE bool idLinkList<type>::InList( void ) const {
+// RAVEN END
 	return head != this;
 }
 
@@ -227,7 +206,10 @@ Adds node at the end of the list
 ================
 */
 template< class type >
-void idLinkList<type>::AddToEnd( idLinkList &node ) {
+// RAVEN BEGIN
+// bdube: inlined
+ID_INLINE void idLinkList<type>::AddToEnd( idLinkList &node ) {
+// RAVEN END
 	InsertBefore( *node.head );
 }
 
@@ -239,7 +221,10 @@ Adds node at the beginning of the list
 ================
 */
 template< class type >
-void idLinkList<type>::AddToFront( idLinkList &node ) {
+// RAVEN BEGIN
+// bdube: inlined
+ID_INLINE void idLinkList<type>::AddToFront( idLinkList &node ) {
+// RAVEN END
 	InsertAfter( *node.head );
 }
 
@@ -252,7 +237,10 @@ a pointer to itself.
 ================
 */
 template< class type >
-idLinkList<type> *idLinkList<type>::ListHead( void ) const {
+// RAVEN BEGIN
+// bdube: inlined
+ID_INLINE idLinkList<type> *idLinkList<type>::ListHead( void ) const {
+// RAVEN END
 	return head;
 }
 
@@ -264,7 +252,10 @@ Returns the next object in the list, or NULL if at the end.
 ================
 */
 template< class type >
-type *idLinkList<type>::Next( void ) const {
+// RAVEN BEGIN
+// bdube: inlined
+ID_INLINE type *idLinkList<type>::Next( void ) const {
+// RAVEN END
 	if ( !next || ( next == head ) ) {
 		return NULL;
 	}

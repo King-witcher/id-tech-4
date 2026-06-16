@@ -1,30 +1,3 @@
-/*
-===========================================================================
-
-Doom 3 GPL Source Code
-Copyright (C) 1999-2011 id Software LLC, a ZeniMax Media company. 
-
-This file is part of the Doom 3 GPL Source Code (?Doom 3 Source Code?).  
-
-Doom 3 Source Code is free software: you can redistribute it and/or modify
-it under the terms of the GNU General Public License as published by
-the Free Software Foundation, either version 3 of the License, or
-(at your option) any later version.
-
-Doom 3 Source Code is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-GNU General Public License for more details.
-
-You should have received a copy of the GNU General Public License
-along with Doom 3 Source Code.  If not, see <http://www.gnu.org/licenses/>.
-
-In addition, the Doom 3 Source Code is also subject to certain additional terms. You should have received a copy of these additional terms immediately following the terms and conditions of the GNU General Public License which accompanied the Doom 3 Source Code.  If not, please request a copy in writing from id Software at the address below.
-
-If you have questions concerning this license or the applicable additional terms, you may contact in writing id Software LLC, c/o ZeniMax Media Inc., Suite 120, Rockville, Maryland 20850 USA.
-
-===========================================================================
-*/
 
 #include "precompiled.h"
 #pragma hdrstop
@@ -41,6 +14,10 @@ idDict::operator=
 */
 idDict &idDict::operator=( const idDict &other ) {
 	int i;
+// RAVEN BEGIN
+// jnewquist: Tag scope and callees to track allocations using "new".
+	MEM_SCOPED_TAG(tag,MA_STRING);
+// RAVEN END
 
 	// check for assignment to self
 	if ( this == &other ) {
@@ -110,6 +87,10 @@ idDict::TransferKeyValues
 */
 void idDict::TransferKeyValues( idDict &other ) {
 	int i, n;
+// RAVEN BEGIN
+// jnewquist: Tag scope and callees to track allocations using "new".
+	MEM_SCOPED_TAG(tag,MA_STRING);
+// RAVEN END
 
 	if ( this == &other ) {
 		return;
@@ -275,6 +256,10 @@ idDict::Set
 void idDict::Set( const char *key, const char *value ) {
 	int i;
 	idKeyValue kv;
+// RAVEN BEGIN
+// jnewquist: Tag scope and callees to track allocations using "new".
+	MEM_SCOPED_TAG(tag,MA_STRING);
+// RAVEN END
 
 	if ( key == NULL || key[0] == '\0' ) {
 		return;
@@ -550,13 +535,18 @@ const idKeyValue *idDict::MatchPrefix( const char *prefix, const idKeyValue *las
 idDict::RandomPrefix
 ================
 */
-const char *idDict::RandomPrefix( const char *prefix, idRandom &random ) const {
+// RAVEN BEGIN
+// abahr: added default value param
+const char *idDict::RandomPrefix( const char *prefix, idRandom &random, const char* defaultValue ) const {
 	int count;
 	const int MAX_RANDOM_KEYS = 2048;
 	const char *list[MAX_RANDOM_KEYS];
 	const idKeyValue *kv;
 
-	list[0] = "";
+// RAVEN BEGIN
+// abahr: added defaultValue param
+	list[0] = defaultValue;
+// RAVEN END
 	for ( count = 0, kv = MatchPrefix( prefix ); kv && count < MAX_RANDOM_KEYS; kv = MatchPrefix( prefix, kv ) ) {
 		list[count++] = kv->GetValue().c_str();
 	}
@@ -571,7 +561,10 @@ idDict::WriteToFileHandle
 void idDict::WriteToFileHandle( idFile *f ) const {
 	int c = LittleLong( args.Num() );
 	f->Write( &c, sizeof( c ) );
-	for ( int i = 0; i < args.Num(); i++ ) {	// don't loop on the swapped count use the original
+// RAVEN BEGIN
+// jnewquist: For loop was looking at c, which got swapped on Xenon!
+	for ( int i = 0; i < args.Num(); i++ ) {
+// RAVEN END
 		WriteString( args[i].GetKey().c_str(), f );
 		WriteString( args[i].GetValue().c_str(), f );
 	}
@@ -619,6 +612,100 @@ void idDict::ReadFromFileHandle( idFile *f ) {
 	}
 }
 
+// RAVEN BEGIN
+/*
+================
+idDict::WriteToMemory
+================
+*/
+int idDict::WriteToMemory( void *mem, int maxSize ) const {
+	int bytesWritten = 0;
+	char *out = (char*)mem;
+	if ( out ) {
+		*((int*)out) = args.Num();
+		out+=sizeof(int);
+	}
+	bytesWritten+=sizeof(int);
+	
+	int l;
+	for ( int i = 0; i < args.Num(); i++ ) {
+		l = args[i].GetKey().Length();
+		++l;
+		
+		if ( bytesWritten + l > maxSize ) {
+			assert( 0 );
+			return bytesWritten;
+		}
+		
+		if ( out ) {
+			memcpy( out, args[i].GetKey().c_str(), l );
+		}
+		if ( out ) {
+			out+=l;
+		}
+		bytesWritten+=l;
+		
+		l = args[i].GetValue().Length();
+		++l;
+		
+		if ( bytesWritten + l > maxSize ) {
+			assert( 0 );
+			return bytesWritten;
+		}
+
+		if ( out ) {
+			memcpy( out, args[i].GetValue().c_str(), l );
+		}
+		if ( out ) {
+			out+=l;
+		}
+		bytesWritten+=l;
+	}
+
+	return bytesWritten;
+}
+
+/*
+================
+idDict::ReadFromMemory
+================
+*/
+void idDict::ReadFromMemory( void *mem, int size ) {
+	int bytesRead = 0;
+	
+	char *in = (char*)mem;
+	int c = *((int*)in);
+	in+=sizeof(int);
+	
+	idStr key, val;
+
+	Clear();
+		
+	int readLen;
+	for ( int i = 0; i < c; i++ ) {
+		key = in;
+		readLen = key.Length() + 1;
+		in+=readLen;
+		bytesRead+=readLen;
+		if ( bytesRead >= size ) {
+			assert( 0 );
+			return;
+		}
+		
+		val = in;
+		readLen = val.Length() + 1;
+		in+=readLen;
+		bytesRead+=readLen;
+		if ( bytesRead >= size ) {
+			assert( 0 );
+			return;
+		}
+		
+		Set( key, val );
+	}
+}
+// RAVEN END
+
 /*
 ================
 idDict::Init
@@ -627,6 +714,14 @@ idDict::Init
 void idDict::Init( void ) {
 	globalKeys.SetCaseSensitive( false );
 	globalValues.SetCaseSensitive( true );
+
+// RAVEN BEGIN
+// mwhitlock: Dynamic memory consolidation
+#if defined(_RV_MEM_SYS_SUPPORT)
+	globalKeys.SetAllocatorHeap(rvGetSysHeap(RV_HEAP_ID_PERMANENT));
+	globalValues.SetAllocatorHeap(rvGetSysHeap(RV_HEAP_ID_PERMANENT));
+#endif
+// RAVEN END
 }
 
 /*
@@ -697,3 +792,30 @@ void idDict::ListValues_f( const idCmdArgs &args ) {
 	}
 	idLib::common->Printf( "%5d values\n", valueStrings.Num() );
 }
+
+// RAVEN BEGIN
+// jsinger: allow support for serialization/deserialization of binary decls
+#ifdef RV_BINARYDECLS
+void idDict::Write( SerialOutputStream &stream ) const
+{
+	stream.Write(GetNumKeyVals());
+	for(int i=0;i<GetNumKeyVals();i++)
+	{
+		idKeyValue const *keyVal = GetKeyVal(i);
+		stream.Write(keyVal->GetKey());
+		stream.Write(keyVal->GetValue());
+	}
+}
+
+idDict::idDict( SerialInputStream &stream )
+{
+	int numKeyVals = stream.ReadIntValue();
+	for(int i=0; i<numKeyVals; i++)
+	{
+		idStr key = stream.ReadStringValue();
+		idStr value = stream.ReadStringValue();
+		Set(key.c_str(), value.c_str());
+	}
+}
+#endif
+// RAVEN END

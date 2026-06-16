@@ -1,30 +1,3 @@
-/*
-===========================================================================
-
-Doom 3 GPL Source Code
-Copyright (C) 1999-2011 id Software LLC, a ZeniMax Media company. 
-
-This file is part of the Doom 3 GPL Source Code (?Doom 3 Source Code?).  
-
-Doom 3 Source Code is free software: you can redistribute it and/or modify
-it under the terms of the GNU General Public License as published by
-the Free Software Foundation, either version 3 of the License, or
-(at your option) any later version.
-
-Doom 3 Source Code is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-GNU General Public License for more details.
-
-You should have received a copy of the GNU General Public License
-along with Doom 3 Source Code.  If not, see <http://www.gnu.org/licenses/>.
-
-In addition, the Doom 3 Source Code is also subject to certain additional terms. You should have received a copy of these additional terms immediately following the terms and conditions of the GNU General Public License which accompanied the Doom 3 Source Code.  If not, please request a copy in writing from id Software at the address below.
-
-If you have questions concerning this license or the applicable additional terms, you may contact in writing id Software LLC, c/o ZeniMax Media Inc., Suite 120, Rockville, Maryland 20850 USA.
-
-===========================================================================
-*/
 
 #ifndef __HASHINDEX_H__
 #define __HASHINDEX_H__
@@ -87,6 +60,12 @@ public:
 	int				GenerateKey( const idVec3 &v ) const;
 					// returns a key for two integers
 	int				GenerateKey( const int n1, const int n2 ) const;
+// RAVEN BEGIN
+// mwhitlock: Dynamic memory consolidation
+#if defined(_RV_MEM_SYS_SUPPORT)
+	void			SetAllocatorHeap ( rvHeap* heap );					// set the heap used for all allocations
+#endif
+// RAVEN END
 
 private:
 	int				hashSize;
@@ -96,6 +75,13 @@ private:
 	int				granularity;
 	int				hashMask;
 	int				lookupMask;
+
+// RAVEN BEGIN
+// mwhitlock: Dynamic memory consolidation
+#if defined(_RV_MEM_SYS_SUPPORT)
+	rvHeap*			allocatorHeap;
+#endif
+// RAVEN END
 
 	static int		INVALID_INDEX[1];
 
@@ -164,6 +150,16 @@ ID_INLINE idHashIndex &idHashIndex::operator=( const idHashIndex &other ) {
 		Free();
 	}
 	else {
+// RAVEN BEGIN
+// mwhitlock: Dynamic memory consolidation
+#if defined(_RV_MEM_SYS_SUPPORT)
+		if(allocatorHeap)
+		{
+			RV_PUSH_HEAP_PTR(allocatorHeap);
+		}
+#endif
+// RAVEN END
+
 		if ( other.hashSize != hashSize || hash == INVALID_INDEX ) {
 			if ( hash != INVALID_INDEX ) {
 				delete[] hash;
@@ -178,6 +174,16 @@ ID_INLINE idHashIndex &idHashIndex::operator=( const idHashIndex &other ) {
 			indexSize = other.indexSize;
 			indexChain = new int[indexSize];
 		}
+// RAVEN BEGIN
+// mwhitlock: Dynamic memory consolidation
+#if defined(_RV_MEM_SYS_SUPPORT)
+		if(allocatorHeap)
+		{
+			RV_POP_HEAP();
+		}
+#endif
+// RAVEN END
+
 		memcpy( hash, other.hash, hashSize * sizeof( hash[0] ) );
 		memcpy( indexChain, other.indexChain, indexSize * sizeof( indexChain[0] ) );
 	}
@@ -192,6 +198,10 @@ idHashIndex::Add
 */
 ID_INLINE void idHashIndex::Add( const int key, const int index ) {
 	int h;
+// RAVEN BEGIN
+// jnewquist: Tag scope and callees to track allocations using "new".
+	MEM_SCOPED_TAG(tag,MA_DEFAULT);
+// RAVEN END
 
 	assert( index >= 0 );
 	if ( hash == INVALID_INDEX ) {
@@ -391,6 +401,7 @@ idHashIndex::GenerateKey
 */
 ID_INLINE int idHashIndex::GenerateKey( const idVec3 &v ) const {
 	return ( (((int) v[0]) + ((int) v[1]) + ((int) v[2])) & hashMask );
+//	return ( ( idMath::FtoiFast( v[0] ) + idMath::FtoiFast( v[1] ) + idMath::FtoiFast( v[2] ) ) & hashMask );
 }
 
 /*

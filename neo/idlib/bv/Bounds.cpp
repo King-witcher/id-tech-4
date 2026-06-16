@@ -1,30 +1,3 @@
-/*
-===========================================================================
-
-Doom 3 GPL Source Code
-Copyright (C) 1999-2011 id Software LLC, a ZeniMax Media company. 
-
-This file is part of the Doom 3 GPL Source Code (?Doom 3 Source Code?).  
-
-Doom 3 Source Code is free software: you can redistribute it and/or modify
-it under the terms of the GNU General Public License as published by
-the Free Software Foundation, either version 3 of the License, or
-(at your option) any later version.
-
-Doom 3 Source Code is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-GNU General Public License for more details.
-
-You should have received a copy of the GNU General Public License
-along with Doom 3 Source Code.  If not, see <http://www.gnu.org/licenses/>.
-
-In addition, the Doom 3 Source Code is also subject to certain additional terms. You should have received a copy of these additional terms immediately following the terms and conditions of the GNU General Public License which accompanied the Doom 3 Source Code.  If not, please request a copy in writing from id Software at the address below.
-
-If you have questions concerning this license or the applicable additional terms, you may contact in writing id Software LLC, c/o ZeniMax Media Inc., Suite 120, Rockville, Maryland 20850 USA.
-
-===========================================================================
-*/
 
 #include "../precompiled.h"
 #pragma hdrstop
@@ -99,6 +72,67 @@ float idBounds::PlaneDistance( const idPlane &plane ) const {
 	}
 	return 0.0f;
 }
+
+// RAVEN BEGIN
+// jscott: for BSE attenuation
+/*
+================
+idBounds::ShortestDistance
+================
+*/
+float idBounds::ShortestDistance( const idVec3 &point ) const {
+
+	int		i;
+	float	delta, distance;
+
+	if( ContainsPoint( point ) ) {
+
+		return( 0.0f );
+	}
+
+	distance = 0.0f;
+	for( i = 0; i < 3; i++ ) {
+
+		if( point[i] < b[0][i] ) {
+
+			delta = b[0][i] - point[i];
+			distance += delta * delta;
+
+		} else if ( point[i] > b[1][i] ) {
+
+			delta = point[i] - b[1][i];
+			distance += delta * delta;
+		}
+	}
+
+	return( idMath::Sqrt( distance ) );
+}
+
+// abahr: 
+idVec3 idBounds::FindEdgePoint( const idVec3& dir ) const {
+	return FindEdgePoint( GetCenter(), dir );
+}
+
+idVec3 idBounds::FindEdgePoint( const idVec3& start, const idVec3& dir ) const {
+	idVec3 center( GetCenter() );
+	float radius = GetRadius( center );
+	idVec3 point( start + dir * radius );
+	float scale = 0.0f;
+
+    RayIntersection( point, -dir, scale );
+	
+	idVec3 p = point + -dir * scale;
+	return p;
+}
+
+idVec3 idBounds::FindVectorToEdge( const idVec3& dir ) const {
+	return idVec3( FindVectorToEdge(GetCenter(), dir) );
+}
+
+idVec3 idBounds::FindVectorToEdge( const idVec3& start, const idVec3& dir ) const {
+	return idVec3( FindEdgePoint(start, dir) - start );
+}
+// RAVEN END
 
 /*
 ================
@@ -333,10 +367,20 @@ idBounds BoundsForPointRotation( const idVec3 &start, const idRotation &rotation
 		if ( ( v1[i] > 0.0f && v2[i] < 0.0f ) || ( v1[i] < 0.0f && v2[i] > 0.0f ) ) {
 			if ( ( 0.5f * (start[i] + end[i]) - origin[i] ) > 0.0f ) {
 				bounds[0][i] = Min( start[i], end[i] );
-				bounds[1][i] = origin[i] + idMath::Sqrt( radiusSqr * ( 1.0f - axis[i] * axis[i] ) );
+// RAVEN BEGIN
+				bounds[1][i] = origin[i];
+				if( axis[i] * axis[i] < 1.0f ) {
+					bounds[1][i] += idMath::Sqrt( radiusSqr * ( 1.0f - axis[i] * axis[i] ) );
+				}
+// RAVEN END
 			}
 			else {
-				bounds[0][i] = origin[i] - idMath::Sqrt( radiusSqr * ( 1.0f - axis[i] * axis[i] ) );
+// RAVEN BEGIN
+				bounds[0][i] = origin[i];
+				if( axis[i] * axis[i] < 1.0f ) {
+					bounds[0][i] -= idMath::Sqrt( radiusSqr * ( 1.0f - axis[i] * axis[i] ) );
+				}
+// RAVEN END
 				bounds[1][i] = Max( start[i], end[i] );
 			}
 		}

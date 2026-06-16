@@ -1,30 +1,3 @@
-/*
-===========================================================================
-
-Doom 3 GPL Source Code
-Copyright (C) 1999-2011 id Software LLC, a ZeniMax Media company. 
-
-This file is part of the Doom 3 GPL Source Code (?Doom 3 Source Code?).  
-
-Doom 3 Source Code is free software: you can redistribute it and/or modify
-it under the terms of the GNU General Public License as published by
-the Free Software Foundation, either version 3 of the License, or
-(at your option) any later version.
-
-Doom 3 Source Code is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-GNU General Public License for more details.
-
-You should have received a copy of the GNU General Public License
-along with Doom 3 Source Code.  If not, see <http://www.gnu.org/licenses/>.
-
-In addition, the Doom 3 Source Code is also subject to certain additional terms. You should have received a copy of these additional terms immediately following the terms and conditions of the GNU General Public License which accompanied the Doom 3 Source Code.  If not, please request a copy in writing from id Software at the address below.
-
-If you have questions concerning this license or the applicable additional terms, you may contact in writing id Software LLC, c/o ZeniMax Media Inc., Suite 120, Rockville, Maryland 20850 USA.
-
-===========================================================================
-*/
 
 #ifndef __MATH_ANGLES_H__
 #define __MATH_ANGLES_H__
@@ -41,6 +14,10 @@ If you have questions concerning this license or the applicable additional terms
 #define	PITCH				0		// up / down
 #define	YAW					1		// left / right
 #define	ROLL				2		// fall over
+
+#ifndef M_PI
+#  define M_PI (3.1415926536f)
+#endif
 
 class idVec3;
 class idQuat;
@@ -84,6 +61,8 @@ public:
 	idAngles &		Normalize360( void );	// normalizes 'this'
 	idAngles &		Normalize180( void );	// normalizes 'this'
 
+	float			Length( void ) const;
+	float			LengthSqr( void ) const;
 	void			Clamp( const idAngles &min, const idAngles &max );
 
 	int				GetDimension( void ) const;
@@ -93,11 +72,22 @@ public:
 	idQuat			ToQuat( void ) const;
 	idRotation		ToRotation( void ) const;
 	idMat3			ToMat3( void ) const;
+
+// RAVEN BEGIN
+	idMat3			&ToMat3( idMat3 &mat ) const;
+// abahr
+	idAngles		Random( const idVec3& range, idRandom& random ) const;
+	idAngles&		Scale( const idAngles& scalar );
+	idAngles&		Remap( const int map[], const int dirMap[] );
+// RAVEN END
+
 	idMat4			ToMat4( void ) const;
 	idVec3			ToAngularVelocity( void ) const;
 	const float *	ToFloatPtr( void ) const;
 	float *			ToFloatPtr( void );
 	const char *	ToString( int precision = 2 ) const;
+
+	bool			FixDenormals( void );
 };
 
 extern idAngles ang_zero;
@@ -229,6 +219,14 @@ ID_INLINE bool idAngles::operator!=( const idAngles &a ) const {
 	return !Compare( a );
 }
 
+ID_INLINE float idAngles::Length( void ) const {
+	return idMath::Sqrt( yaw * yaw + pitch * pitch + roll * roll );
+}
+
+ID_INLINE float idAngles::LengthSqr( void ) const {
+	return ( yaw * yaw + pitch * pitch + roll * roll );
+}
+
 ID_INLINE void idAngles::Clamp( const idAngles &min, const idAngles &max ) {
 	if ( pitch < min.pitch ) {
 		pitch = min.pitch;
@@ -257,6 +255,52 @@ ID_INLINE const float *idAngles::ToFloatPtr( void ) const {
 
 ID_INLINE float *idAngles::ToFloatPtr( void ) {
 	return &pitch;
+}
+
+// RAVEN BEGIN
+// abahr
+ID_INLINE idAngles idAngles::Random( const idVec3& range, idRandom& random ) const {
+	idAngles a( *this );
+	for( int ix = 0; ix < GetDimension(); ++ix ) {
+		a[ ix ] += a[ ix ] * range[ix] * random.CRandomFloat();
+	}
+	return a;
+}
+
+ID_INLINE idAngles& idAngles::Scale( const idAngles& scalar ) {
+	for( int ix = 0; ix < GetDimension(); ++ix ) {
+		(*this)[ix] *= scalar[ix];
+	}
+
+	return *this;
+}
+
+ID_INLINE idAngles& idAngles::Remap( const int map[], const int dirMap[] ) {
+	idAngles ang( *this );
+	for( int ix = 0; ix < GetDimension(); ++ix ) {
+		(*this)[ ix ] = SignZero(dirMap[ix]) * ang[ abs(map[ix]) ];
+	}
+
+	return *this;
+}
+// RAVEN END
+
+ID_INLINE bool idAngles::FixDenormals( void ) {
+	bool denormal = false;
+	if ( fabs( yaw ) < 1e-30f ) {
+		yaw = 0.0f;
+		denormal = true;
+	}
+	if ( fabs( pitch ) < 1e-30f ) {
+		pitch = 0.0f;
+		denormal = true;
+	}
+	if ( fabs( roll ) < 1e-30f ) {
+		roll = 0.0f;
+		denormal = true;
+	}
+	return denormal;
+
 }
 
 #endif /* !__MATH_ANGLES_H__ */

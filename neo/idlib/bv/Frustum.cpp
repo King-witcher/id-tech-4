@@ -1,30 +1,3 @@
-/*
-===========================================================================
-
-Doom 3 GPL Source Code
-Copyright (C) 1999-2011 id Software LLC, a ZeniMax Media company. 
-
-This file is part of the Doom 3 GPL Source Code (?Doom 3 Source Code?).  
-
-Doom 3 Source Code is free software: you can redistribute it and/or modify
-it under the terms of the GNU General Public License as published by
-the Free Software Foundation, either version 3 of the License, or
-(at your option) any later version.
-
-Doom 3 Source Code is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-GNU General Public License for more details.
-
-You should have received a copy of the GNU General Public License
-along with Doom 3 Source Code.  If not, see <http://www.gnu.org/licenses/>.
-
-In addition, the Doom 3 Source Code is also subject to certain additional terms. You should have received a copy of these additional terms immediately following the terms and conditions of the GNU General Public License which accompanied the Doom 3 Source Code.  If not, please request a copy in writing from id Software at the address below.
-
-If you have questions concerning this license or the applicable additional terms, you may contact in writing id Software LLC, c/o ZeniMax Media Inc., Suite 120, Rockville, Maryland 20850 USA.
-
-===========================================================================
-*/
 
 #include "../precompiled.h"
 #pragma hdrstop
@@ -124,7 +97,7 @@ bool idFrustum::CullPoint( const idVec3 &point ) const {
 	// transform point to frustum space
 	p = ( point - origin ) * axis.Transpose();
 	// test whether or not the point is within the frustum
-	if ( p.x < dNear || p.x > dFar ) {
+	if ( p.x < dNear || p.y > dFar ) {
 		return true;
 	}
 	scale = p.x * invFar;
@@ -2044,8 +2017,6 @@ bool idFrustum::ProjectionBounds( const idBounds &bounds, idBounds &projectionBo
 	return ProjectionBounds( idBox( bounds, vec3_origin, mat3_identity ), projectionBounds );
 }
 
-#ifndef __linux__
-
 /*
 ============
 idFrustum::ProjectionBounds
@@ -2071,7 +2042,6 @@ bool idFrustum::ProjectionBounds( const idBox &box, idBounds &projectionBounds )
 		projectionBounds[1].x = boxMax - base;
 		projectionBounds[0].y = projectionBounds[0].z = -1.0f;
 		projectionBounds[1].y = projectionBounds[1].z = 1.0f;
-
 		return true;
 	}
 
@@ -2159,8 +2129,6 @@ bool idFrustum::ProjectionBounds( const idBox &box, idBounds &projectionBounds )
 	return true;
 }
 
-#endif
-
 /*
 ============
 idFrustum::ProjectionBounds
@@ -2188,6 +2156,8 @@ bool idFrustum::ProjectionBounds( const idSphere &sphere, idBounds &projectionBo
 	if ( ( d * d ) > rs * ( sFar + dUp * dUp ) ) {
 		return false;
 	}
+
+	// FIXME: implement
 
 	// bounds that cover the whole frustum
 	projectionBounds[0].x = 0.0f;
@@ -2430,26 +2400,39 @@ void idFrustum::ClipFrustumToBox( const idBox &box, float clipFractions[4], int 
 	minf = ( dNear + 1.0f ) * invFar;
 
 	for ( i = 0; i < 4; i++ ) {
+// RAVEN BEGIN
+// jscott: made safe
+		clipFractions[i] = MAX_WORLD_COORD;
+		clipPlanes[i] = 1;
 
-		index = FLOATSIGNBITNOTSET( cornerVecs[i].x );
-		f = ( bounds[index].x - localOrigin.x ) / cornerVecs[i].x;
-		clipFractions[i] = f;
-		clipPlanes[i] = 1 << index;
+		if( cornerVecs[i].x != 0.0f ) {
 
-		index = FLOATSIGNBITNOTSET( cornerVecs[i].y );
-		f = ( bounds[index].y - localOrigin.y ) / cornerVecs[i].y;
-		if ( f < clipFractions[i] ) {
+			index = FLOATSIGNBITNOTSET( cornerVecs[i].x );
+			f = ( bounds[index].x - localOrigin.x ) / cornerVecs[i].x;
 			clipFractions[i] = f;
-			clipPlanes[i] = 4 << index;
+			clipPlanes[i] = 1 << index;
 		}
 
-		index = FLOATSIGNBITNOTSET( cornerVecs[i].z );
-		f = ( bounds[index].z - localOrigin.z ) / cornerVecs[i].z;
-		if ( f < clipFractions[i] ) {
-			clipFractions[i] = f;
-			clipPlanes[i] = 16 << index;
+		if( cornerVecs[i].y != 0.0f ) {
+
+			index = FLOATSIGNBITNOTSET( cornerVecs[i].y );
+			f = ( bounds[index].y - localOrigin.y ) / cornerVecs[i].y;
+			if ( f < clipFractions[i] ) {
+				clipFractions[i] = f;
+				clipPlanes[i] = 4 << index;
+			}
 		}
 
+		if( cornerVecs[i].z != 0.0f ) {
+
+			index = FLOATSIGNBITNOTSET( cornerVecs[i].z );
+			f = ( bounds[index].z - localOrigin.z ) / cornerVecs[i].z;
+			if ( f < clipFractions[i] ) {
+				clipFractions[i] = f;
+				clipPlanes[i] = 16 << index;
+			}
+		}
+// RAVEN END
 		// make sure the frustum is not clipped between the frustum origin and the near plane
 		if ( clipFractions[i] < minf ) {
 			clipFractions[i] = minf;

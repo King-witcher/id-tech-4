@@ -1,31 +1,3 @@
-/*
-===========================================================================
-
-Doom 3 GPL Source Code
-Copyright (C) 1999-2011 id Software LLC, a ZeniMax Media company. 
-
-This file is part of the Doom 3 GPL Source Code (?Doom 3 Source Code?).  
-
-Doom 3 Source Code is free software: you can redistribute it and/or modify
-it under the terms of the GNU General Public License as published by
-the Free Software Foundation, either version 3 of the License, or
-(at your option) any later version.
-
-Doom 3 Source Code is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-GNU General Public License for more details.
-
-You should have received a copy of the GNU General Public License
-along with Doom 3 Source Code.  If not, see <http://www.gnu.org/licenses/>.
-
-In addition, the Doom 3 Source Code is also subject to certain additional terms. You should have received a copy of these additional terms immediately following the terms and conditions of the GNU General Public License which accompanied the Doom 3 Source Code.  If not, please request a copy in writing from id Software at the address below.
-
-If you have questions concerning this license or the applicable additional terms, you may contact in writing id Software LLC, c/o ZeniMax Media Inc., Suite 120, Rockville, Maryland 20850 USA.
-
-===========================================================================
-*/
-
 #ifndef __LIB_H__
 #define __LIB_H__
 
@@ -67,6 +39,91 @@ public:
 /*
 ===============================================================================
 
+	Asserts and Exceptions
+
+===============================================================================
+*/
+
+/*
+The verify(x) macro just returns true or false in release mode, but breaks
+in debug mode.  That way the code can take a non-fatal path in release mode
+if something that's not supposed to happen happens.
+
+if ( !verify(game) ) {
+	// This should never happen!
+	return;
+}
+*/
+
+#ifdef _DEBUG
+
+	#define ID_CONDITIONAL_ASSERT
+
+	void AssertFailed( const char *file, int line, const char *expression );
+	#undef assert
+	#ifdef ID_CONDITIONAL_ASSERT
+		// lets you disable an assertion at runtime when needed
+		// could extend this to count and produce an assert log - useful for 'release with asserts' builds
+		#define assert( x ) \
+		{ \
+			volatile static bool assert_enabled = true; \
+			if ( assert_enabled ) { \
+				if ( x ) { } else AssertFailed( __FILE__, __LINE__, #x );	\
+			} \
+		}
+		#define verify( x ) \
+		( \
+			( ( x ) ? true : ( \
+				( { \
+					volatile static bool assert_enabled = true; \
+					if ( assert_enabled ) { AssertFailed( __FILE__, __LINE__, #x ); } \
+				} ) \
+				, false ) ) \
+		)
+	#else
+		#define assert( x )		if ( x ) { } else AssertFailed( __FILE__, __LINE__, #x )
+		#define verify( x )		( ( x ) ? true : ( AssertFailed( __FILE__, __LINE__, #x ), false ) )
+	#endif
+
+#else
+
+	#undef assert
+	#define assert( x )
+	#define verify( x )		( ( x ) ? true : false )
+
+#endif
+
+#define assert_8_byte_aligned( pointer )		assert( (((UINT_PTR)(pointer))&7) == 0 );
+#define assert_16_byte_aligned( pointer )		assert( (((UINT_PTR)(pointer))&15) == 0 );
+#define assert_32_byte_aligned( pointer )		assert( (((UINT_PTR)(pointer))&31) == 0 );
+
+#ifndef __TYPE_INFO_GEN__
+#define compile_time_assert( x )				{ typedef int compile_time_assert_failed[(x) ? 1 : -1]; }
+#define file_scoped_compile_time_assert( x )	extern int compile_time_assert_failed[(x) ? 1 : -1]
+#define assert_sizeof( type, size )				file_scoped_compile_time_assert( sizeof( type ) == size )
+#define assert_offsetof( type, field, offset )	file_scoped_compile_time_assert( offsetof( type, field ) == offset )
+#define assert_sizeof_8_byte_multiple( type )	file_scoped_compile_time_assert( ( sizeof( type ) & 8 ) == 0 )
+#define assert_sizeof_16_byte_multiple( type )	file_scoped_compile_time_assert( ( sizeof( type ) & 15 ) == 0 )
+#define assert_sizeof_32_byte_multiple( type )	file_scoped_compile_time_assert( ( sizeof( type ) & 31 ) == 0 )
+#else
+#define compile_time_assert( x )
+#define file_scoped_compile_time_assert( x )
+#define assert_sizeof( type, size )
+#define assert_offsetof( type, field, offset )
+#define assert_sizeof_16_byte_multiple( type )
+#endif
+
+class idException {
+public:
+	char error[2048];
+
+	idException( const char *text = "" ) { strcpy( error, text ); }
+};
+
+
+/*
+===============================================================================
+
 	Types and defines used throughout the engine.
 
 ===============================================================================
@@ -82,7 +139,12 @@ typedef int						qhandle_t;
 
 class idFile;
 class idVec3;
-class idVec4;
+#ifdef _XENON
+#define ID_VEC4_ALIGN __declspec(align(16))
+#else
+#define ID_VEC4_ALIGN
+#endif
+class ID_VEC4_ALIGN idVec4;
 
 #ifndef NULL
 #define NULL					((void *)0)
@@ -100,21 +162,21 @@ class idVec4;
 #define MAX_WORLD_SIZE			( MAX_WORLD_COORD - MIN_WORLD_COORD )
 
 // basic colors
-extern	idVec4 colorBlack;
-extern	idVec4 colorWhite;
-extern	idVec4 colorRed;
-extern	idVec4 colorGreen;
-extern	idVec4 colorBlue;
-extern	idVec4 colorYellow;
-extern	idVec4 colorMagenta;
-extern	idVec4 colorCyan;
-extern	idVec4 colorOrange;
-extern	idVec4 colorPurple;
-extern	idVec4 colorPink;
-extern	idVec4 colorBrown;
-extern	idVec4 colorLtGrey;
-extern	idVec4 colorMdGrey;
-extern	idVec4 colorDkGrey;
+extern	ID_VEC4_ALIGN idVec4 colorBlack;
+extern	ID_VEC4_ALIGN idVec4 colorWhite;
+extern	ID_VEC4_ALIGN idVec4 colorRed;
+extern	ID_VEC4_ALIGN idVec4 colorGreen;
+extern	ID_VEC4_ALIGN idVec4 colorBlue;
+extern	ID_VEC4_ALIGN idVec4 colorYellow;
+extern	ID_VEC4_ALIGN idVec4 colorMagenta;
+extern	ID_VEC4_ALIGN idVec4 colorCyan;
+extern	ID_VEC4_ALIGN idVec4 colorOrange;
+extern	ID_VEC4_ALIGN idVec4 colorPurple;
+extern	ID_VEC4_ALIGN idVec4 colorPink;
+extern	ID_VEC4_ALIGN idVec4 colorBrown;
+extern	ID_VEC4_ALIGN idVec4 colorLtGrey;
+extern	ID_VEC4_ALIGN idVec4 colorMdGrey;
+extern	ID_VEC4_ALIGN idVec4 colorDkGrey;
 
 // packs color floats in the range [0,1] into an integer
 dword	PackColor( const idVec3 &color );
@@ -131,7 +193,6 @@ float	BigFloat( float l );
 float	LittleFloat( float l );
 void	BigRevBytes( void *bp, int elsize, int elcount );
 void	LittleRevBytes( void *bp, int elsize, int elcount );
-void	LittleBitField( void *bp, int elsize );
 void	Swap_Init( void );
 
 bool	Swap_IsBigEndian( void );
@@ -141,23 +202,6 @@ void	SixtetsForInt( byte *out, int src);
 int		IntForSixtets( byte *in );
 
 
-#ifdef _DEBUG
-void AssertFailed( const char *file, int line, const char *expression );
-#undef assert
-#define assert( X )		if ( X ) { } else AssertFailed( __FILE__, __LINE__, #X )
-#endif
-
-class idException {
-public:
-	char error[MAX_STRING_CHARS];
-
-	idException( const char *text = "" ) { strcpy( error, text ); }
-};
-
-// move from Math.h to keep gcc happy
-template<class T> ID_INLINE T	Max( T x, T y ) { return ( x > y ) ? x : y; }
-template<class T> ID_INLINE T	Min( T x, T y ) { return ( x < y ) ? x : y; }
-
 /*
 ===============================================================================
 
@@ -166,17 +210,29 @@ template<class T> ID_INLINE T	Min( T x, T y ) { return ( x < y ) ? x : y; }
 ===============================================================================
 */
 
+#include "math/Math.h"
+
 // memory management and arrays
 #include "Heap.h"
+
+// RAVEN BEGIN
+// dluetscher: added includes for new heap/memory management system
+#ifdef _RV_MEM_SYS_SUPPORT
+#include "rvHeapArena.h"
+#include "rvHeap.h"
+#include "rvMemSys.h"
+#endif
+// RAVEN END
+
 #include "containers/List.h"
 
 // math
 #include "math/Simd.h"
-#include "math/Math.h"
 #include "math/Random.h"
 #include "math/Complex.h"
 #include "math/Vector.h"
 #include "math/Matrix.h"
+#include "math/Mat3x4.h"
 #include "math/Angles.h"
 #include "math/Quat.h"
 #include "math/Rotation.h"
@@ -188,6 +244,10 @@ template<class T> ID_INLINE T	Min( T x, T y ) { return ( x < y ) ? x : y; }
 #include "math/Curve.h"
 #include "math/Ode.h"
 #include "math/Lcp.h"
+// RAVEN BEGIN
+#include "math/Radians.h"
+#include "math/FFT.h"
+// RAVEN END
 
 // bounding volumes
 #include "bv/Sphere.h"
@@ -205,6 +265,13 @@ template<class T> ID_INLINE T	Min( T x, T y ) { return ( x < y ) ? x : y; }
 #include "geometry/Surface_Polytope.h"
 #include "geometry/Surface_SweptSpline.h"
 #include "geometry/TraceModel.h"
+
+// RAVEN BEGIN
+// dluetscher: added some headers for new vertex formats
+#ifdef _MD5R_SUPPORT
+#include "geometry/rvVertex.h"
+#endif
+// RAVEN END
 
 // text manipulation
 #include "Str.h"
@@ -228,9 +295,19 @@ template<class T> ID_INLINE T	Min( T x, T y ) { return ( x < y ) ? x : y; }
 #include "containers/StrPool.h"
 #include "containers/VectorSet.h"
 #include "containers/PlaneSet.h"
+#include "containers/rvBlockPool.h"
+// RAVEN BEGIN
+// ddynerman: a pair
+#include "containers/Pair.h"
+// ddynerman: algorithms
+#include "algorithms/MultifieldSort.h"
+// RAVEN END
 
 // hashing
+#include "hashing/CRC8.h"
+#include "hashing/CRC16.h"
 #include "hashing/CRC32.h"
+#include "hashing/Honeyman.h"
 #include "hashing/MD4.h"
 #include "hashing/MD5.h"
 
@@ -240,5 +317,14 @@ template<class T> ID_INLINE T	Min( T x, T y ) { return ( x < y ) ? x : y; }
 #include "BitMsg.h"
 #include "MapFile.h"
 #include "Timer.h"
+// RAVEN BEGIN
+// jsinger: xenon needs these because the simd class is no longer virtual
+#ifdef _XENON
+#include "math/Simd_generic.h"
+#include "math/Simd_Xenon.h"
+#include "Threads/ThreadEventManager.h"
+#include "Threads/WorkerThreadManager.h"
+#endif
+// RAVEN END
 
 #endif	/* !__LIB_H__ */
