@@ -1,30 +1,3 @@
-/*
-===========================================================================
-
-Doom 3 GPL Source Code
-Copyright (C) 1999-2011 id Software LLC, a ZeniMax Media company. 
-
-This file is part of the Doom 3 GPL Source Code (?Doom 3 Source Code?).  
-
-Doom 3 Source Code is free software: you can redistribute it and/or modify
-it under the terms of the GNU General Public License as published by
-the Free Software Foundation, either version 3 of the License, or
-(at your option) any later version.
-
-Doom 3 Source Code is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-GNU General Public License for more details.
-
-You should have received a copy of the GNU General Public License
-along with Doom 3 Source Code.  If not, see <http://www.gnu.org/licenses/>.
-
-In addition, the Doom 3 Source Code is also subject to certain additional terms. You should have received a copy of these additional terms immediately following the terms and conditions of the GNU General Public License which accompanied the Doom 3 Source Code.  If not, please request a copy in writing from id Software at the address below.
-
-If you have questions concerning this license or the applicable additional terms, you may contact in writing id Software LLC, c/o ZeniMax Media Inc., Suite 120, Rockville, Maryland 20850 USA.
-
-===========================================================================
-*/
 
 #ifndef __MATH_INTERPOLATE_H__
 #define __MATH_INTERPOLATE_H__
@@ -41,6 +14,7 @@ template< class type >
 class idInterpolate {
 public:
 						idInterpolate();
+						virtual ~idInterpolate() { }
 
 	void				Init( const float startTime, const float duration, const type &startValue, const type &endValue );
 	void				SetStartTime( float time ) { this->startTime = time; }
@@ -48,7 +22,11 @@ public:
 	void				SetStartValue( const type &startValue ) { this->startValue = startValue; }
 	void				SetEndValue( const type &endValue ) { this->endValue = endValue; }
 
-	type				GetCurrentValue( float time ) const;
+// RAVEN BEGIN
+// abahr: made virtual
+	virtual type		GetCurrentValue( float time ) const;
+	virtual type		GetDeltaValue( float startTime, float endTime ) const;
+// RAVEN END
 	bool				IsDone( float time ) const { return ( time >= startTime + duration ); }
 
 	float				GetStartTime( void ) const { return startTime; }
@@ -57,7 +35,10 @@ public:
 	const type &		GetStartValue( void ) const { return startValue; }
 	const type &		GetEndValue( void ) const { return endValue; }
 
-private:
+// RAVEN BEGIN
+// abahr: changed to protected
+protected:
+// RAVEN END
 	float				startTime;
 	float				duration;
 	type				startValue;
@@ -116,6 +97,75 @@ ID_INLINE type idInterpolate<type>::GetCurrentValue( float time ) const {
 	return currentValue;
 }
 
+// RAVEN BEGIN
+// abahr
+/*
+====================
+idInterpolate::GetDeltaValue
+====================
+*/
+template< class type >
+ID_INLINE type idInterpolate<type>::GetDeltaValue( float startTime, float endTime ) const {
+	return GetCurrentValue(endTime) - GetCurrentValue(startTime);
+}
+
+ID_INLINE float Linear( float frac ) {
+	return frac;
+}
+
+ID_INLINE float SinusoidalMidPoint( float frac ) {
+	return idMath::Sin( DEG2RAD(idMath::MidPointLerp(0.0f, 60.0f, 90.0f, frac)) ); 
+}
+
+/*
+==============================================================================================
+
+	Spherical interpolation.
+
+==============================================================================================
+*/
+typedef float (*TimeManipFunc) ( float );
+class rvSphericalInterpolate : public idInterpolate<idQuat> {
+public:
+						rvSphericalInterpolate();
+	virtual idQuat		GetCurrentValue( float time ) const;
+
+	void				SetTimeFunction( TimeManipFunc func ) { timeFunc = func; }
+
+protected:
+	TimeManipFunc		timeFunc;
+};
+
+/*
+====================
+rvSphericalInterpolate::rvSphericalInterpolate
+====================
+*/
+ID_INLINE rvSphericalInterpolate::rvSphericalInterpolate() :
+	idInterpolate<idQuat>() {
+	SetTimeFunction( SinusoidalMidPoint );
+}
+
+/*
+====================
+rvSphericalInterpolate::GetCurrentValue
+====================
+*/
+ID_INLINE idQuat rvSphericalInterpolate::GetCurrentValue( float time ) const {
+	float deltaTime;
+
+	deltaTime = time - startTime;
+	if ( time != currentTime ) {
+		currentTime = time;
+		if( duration == 0.0f ) {
+			currentValue = endValue;
+		} else {
+			currentValue.Slerp( startValue, endValue, timeFunc((float)deltaTime / duration) );
+		}
+	}
+	return currentValue;
+}
+// RAVEN END
 
 /*
 ==============================================================================================

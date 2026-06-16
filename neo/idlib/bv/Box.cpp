@@ -1,30 +1,3 @@
-/*
-===========================================================================
-
-Doom 3 GPL Source Code
-Copyright (C) 1999-2011 id Software LLC, a ZeniMax Media company. 
-
-This file is part of the Doom 3 GPL Source Code (?Doom 3 Source Code?).  
-
-Doom 3 Source Code is free software: you can redistribute it and/or modify
-it under the terms of the GNU General Public License as published by
-the Free Software Foundation, either version 3 of the License, or
-(at your option) any later version.
-
-Doom 3 Source Code is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-GNU General Public License for more details.
-
-You should have received a copy of the GNU General Public License
-along with Doom 3 Source Code.  If not, see <http://www.gnu.org/licenses/>.
-
-In addition, the Doom 3 Source Code is also subject to certain additional terms. You should have received a copy of these additional terms immediately following the terms and conditions of the GNU General Public License which accompanied the Doom 3 Source Code.  If not, please request a copy in writing from id Software at the address below.
-
-If you have questions concerning this license or the applicable additional terms, you may contact in writing id Software LLC, c/o ZeniMax Media Inc., Suite 120, Rockville, Maryland 20850 USA.
-
-===========================================================================
-*/
 
 #include "../precompiled.h"
 #pragma hdrstop
@@ -56,7 +29,6 @@ idBox box_zero( vec3_zero, vec3_zero, mat3_identity );
 
 */
 
-/*
 static int boxVertPlanes[8] = {
 	( (1<<0) | (1<<2) | (1<<4) ),
 	( (1<<1) | (1<<2) | (1<<4) ),
@@ -116,7 +88,6 @@ static int boxEdgeVerts[12][2] = {
 	{ 2, 6 },
 	{ 3, 7 }
 };
-*/
 
 static int boxPlaneBitsSilVerts[64][7] = {
 	{ 0, 0, 0, 0, 0, 0, 0 }, // 000000 = 0
@@ -333,9 +304,9 @@ float idBox::PlaneDistance( const idPlane &plane ) const {
 	float d1, d2;
 
 	d1 = plane.Distance( center );
-	d2 = idMath::Fabs( extents[0] * plane.Normal()[0] ) +
-			idMath::Fabs( extents[1] * plane.Normal()[1] ) +
-				idMath::Fabs( extents[2] * plane.Normal()[2] );
+	d2 = idMath::Fabs( extents[0] * ( plane.Normal() * axis[0] ) ) +
+			idMath::Fabs( extents[1] * ( plane.Normal() * axis[1] ) ) +
+				idMath::Fabs( extents[2] * ( plane.Normal() * axis[2] ) );
 
 	if ( d1 - d2 > 0.0f ) {
 		return d1 - d2;
@@ -355,9 +326,9 @@ int idBox::PlaneSide( const idPlane &plane, const float epsilon ) const {
 	float d1, d2;
 
 	d1 = plane.Distance( center );
-	d2 = idMath::Fabs( extents[0] * plane.Normal()[0] ) +
-			idMath::Fabs( extents[1] * plane.Normal()[1] ) +
-				idMath::Fabs( extents[2] * plane.Normal()[2] );
+	d2 = idMath::Fabs( extents[0] * ( plane.Normal() * axis[0] ) ) +
+			idMath::Fabs( extents[1] * ( plane.Normal() * axis[1] ) ) +
+				idMath::Fabs( extents[2] * ( plane.Normal() * axis[2] ) );
 
 	if ( d1 - d2 > epsilon ) {
 		return PLANESIDE_FRONT;

@@ -1,30 +1,3 @@
-/*
-===========================================================================
-
-Doom 3 GPL Source Code
-Copyright (C) 1999-2011 id Software LLC, a ZeniMax Media company. 
-
-This file is part of the Doom 3 GPL Source Code (?Doom 3 Source Code?).  
-
-Doom 3 Source Code is free software: you can redistribute it and/or modify
-it under the terms of the GNU General Public License as published by
-the Free Software Foundation, either version 3 of the License, or
-(at your option) any later version.
-
-Doom 3 Source Code is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-GNU General Public License for more details.
-
-You should have received a copy of the GNU General Public License
-along with Doom 3 Source Code.  If not, see <http://www.gnu.org/licenses/>.
-
-In addition, the Doom 3 Source Code is also subject to certain additional terms. You should have received a copy of these additional terms immediately following the terms and conditions of the GNU General Public License which accompanied the Doom 3 Source Code.  If not, please request a copy in writing from id Software at the address below.
-
-If you have questions concerning this license or the applicable additional terms, you may contact in writing id Software LLC, c/o ZeniMax Media Inc., Suite 120, Rockville, Maryland 20850 USA.
-
-===========================================================================
-*/
 
 #ifndef __PARSER_H__
 #define __PARSER_H__
@@ -85,13 +58,12 @@ public:
 					~idParser();
 					// load a source file
 	int				LoadFile( const char *filename, bool OSPath = false );
-					// load a source from the given memory with the given length
-					// NOTE: the ptr is expected to point at a valid C string: ptr[length] == '\0'
+					// load a source from memory
 	int				LoadMemory( const char *ptr, int length, const char *name );
 					// free the current source
 	void			FreeSource( bool keepDefines = false );
 					// returns true if a source is loaded
-	int				IsLoaded( void ) const { return idParser::loaded; }
+	int				IsLoaded( void ) const { return idParser::loaded; };
 					// read a token from the source
 	int				ReadToken( idToken *token );
 					// expect a certain token, reads the token when available
@@ -100,14 +72,10 @@ public:
 	int				ExpectTokenType( int type, int subtype, idToken *token );
 					// expect a token
 	int				ExpectAnyToken( idToken *token );
-					// returns true if the next token equals the given string and removes the token from the source
+					// returns true and reads the token when it is available
 	int				CheckTokenString( const char *string );
-					// returns true if the next token equals the given type and removes the token from the source
+					// returns true and reads the token when a token with the given type is available
 	int				CheckTokenType( int type, int subtype, idToken *token );
-					// returns true if the next token equals the given string but does not remove the token from the source
-	int				PeekTokenString( const char *string );
-					// returns true if the next token equals the given type but does not remove the token from the source
-	int				PeekTokenType( int type, int subtype, idToken *token );
 					// skip tokens until the given token string is read
 	int				SkipUntilString( const char *string );
 					// skip the rest of the current line
@@ -161,7 +129,7 @@ public:
 					// get current offset in current script
 	const int		GetFileOffset( void ) const;
 					// get file time for current script
-	const ID_TIME_T	GetFileTime( void ) const;
+	const unsigned int GetFileTime( void ) const;
 					// returns the current line number
 	const int		GetLineNum( void ) const;
 					// print an error message
@@ -179,6 +147,7 @@ public:
 	static void		SetBaseFolder( const char *path );
 
 private:
+
 	int				loaded;						// set when a source file is loaded from file or memory
 	idStr			filename;					// file name of the script
 	idStr			includepath;				// path to include files
@@ -191,6 +160,7 @@ private:
 	define_t **		definehash;					// hash chain with defines
 	indent_t *		indentstack;				// stack with indents
 	int				skip;						// > 0 if skipping conditional code
+	idToken			token;						// last read token
 	const char*		marker_p;
 
 	static define_t *globaldefines;				// list with global defines added to every source loaded
@@ -262,7 +232,7 @@ ID_INLINE const int idParser::GetFileOffset( void ) const {
 	}
 }
 
-ID_INLINE const ID_TIME_T idParser::GetFileTime( void ) const {
+ID_INLINE const unsigned int idParser::GetFileTime( void ) const {
 	if ( idParser::scriptstack ) {
 		return idParser::scriptstack->GetFileTime();
 	}
@@ -281,3 +251,4 @@ ID_INLINE const int idParser::GetLineNum( void ) const {
 }
 
 #endif /* !__PARSER_H__ */
+

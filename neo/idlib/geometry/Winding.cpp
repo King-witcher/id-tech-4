@@ -1,30 +1,3 @@
-/*
-===========================================================================
-
-Doom 3 GPL Source Code
-Copyright (C) 1999-2011 id Software LLC, a ZeniMax Media company. 
-
-This file is part of the Doom 3 GPL Source Code (?Doom 3 Source Code?).  
-
-Doom 3 Source Code is free software: you can redistribute it and/or modify
-it under the terms of the GNU General Public License as published by
-the Free Software Foundation, either version 3 of the License, or
-(at your option) any later version.
-
-Doom 3 Source Code is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-GNU General Public License for more details.
-
-You should have received a copy of the GNU General Public License
-along with Doom 3 Source Code.  If not, see <http://www.gnu.org/licenses/>.
-
-In addition, the Doom 3 Source Code is also subject to certain additional terms. You should have received a copy of these additional terms immediately following the terms and conditions of the GNU General Public License which accompanied the Doom 3 Source Code.  If not, please request a copy in writing from id Software at the address below.
-
-If you have questions concerning this license or the applicable additional terms, you may contact in writing id Software LLC, c/o ZeniMax Media Inc., Suite 120, Rockville, Maryland 20850 USA.
-
-===========================================================================
-*/
 
 #include "../precompiled.h"
 #pragma hdrstop
@@ -43,6 +16,11 @@ idWinding::ReAllocate
 */
 bool idWinding::ReAllocate( int n, bool keep ) {
 	idVec5 *oldP;
+
+// RAVEN BEGIN
+// mwhitlock: Dynamic memory consolidation
+	RV_PUSH_HEAP_MEM_AUTO(p0,this);
+// RAVEN END
 
 	oldP = p;
 	n = (n+3) & ~3;	// align up to multiple of four
@@ -149,6 +127,11 @@ int idWinding::Split( const idPlane &plane, const float epsilon, idWinding **fro
 	}
 
 	maxpts = numPoints+4;	// cant use counts[0]+2 because of fp grouping errors
+
+// RAVEN BEGIN
+// mwhitlock: Dynamic memory consolidation
+	RV_PUSH_HEAP_MEM_AUTO(p0,this);
+// RAVEN END
 
 	*front = f = new idWinding(maxpts);
 	*back = b = new idWinding(maxpts);
@@ -464,6 +447,11 @@ idWinding::Copy
 idWinding *idWinding::Copy( void ) const {
 	idWinding *w;
 
+// RAVEN BEGIN
+// mwhitlock: Dynamic memory consolidation
+	RV_PUSH_HEAP_MEM_AUTO(p0,this);
+// RAVEN END
+
 	w = new idWinding( numPoints );
 	w->numPoints = numPoints;
 	memcpy( w->p, p, numPoints * sizeof(p[0]) );
@@ -478,6 +466,11 @@ idWinding::Reverse
 idWinding *idWinding::Reverse( void ) const {
 	idWinding *w;
 	int i;
+
+// RAVEN BEGIN
+// mwhitlock: Dynamic memory consolidation
+	RV_PUSH_HEAP_MEM_AUTO(p0,this);
+// RAVEN END
 
 	w = new idWinding( numPoints );
 	w->numPoints = numPoints;
@@ -647,6 +640,30 @@ idVec3 idWinding::GetCenter( void ) const {
 	center *= ( 1.0f / numPoints );
 	return center;
 }
+
+// RAVEN BEGIN
+// scork: Splash Damage's light-resize code
+/*
+=============
+idWinding::GetNormal
+=============
+*/
+idVec3 idWinding::GetNormal( void ) const {
+	idVec3 v1, v2, center, normal;
+
+	if ( numPoints < 3 ) {
+		normal.Zero();
+		return normal;
+	}
+
+	center = GetCenter();
+	v1 = p[0].ToVec3() - center;
+	v2 = p[1].ToVec3() - center;
+	normal = v2.Cross( v1 );
+	normal.Normalize();
+	return normal;
+}
+// RAVEN END
 
 /*
 =============
@@ -1074,6 +1091,12 @@ idWinding *idWinding::TryMerge( const idWinding &w, const idVec3 &planenormal, i
 	//
 	// build the new polygon
 	//
+
+// RAVEN BEGIN
+// mwhitlock: Dynamic memory consolidation
+	RV_PUSH_HEAP_MEM_AUTO(p0,this);
+// RAVEN END
+
 	newf = new idWinding( f1->numPoints + f2->numPoints );
 	
 	// copy first polygon

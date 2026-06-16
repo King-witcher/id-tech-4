@@ -1,30 +1,3 @@
-/*
-===========================================================================
-
-Doom 3 GPL Source Code
-Copyright (C) 1999-2011 id Software LLC, a ZeniMax Media company. 
-
-This file is part of the Doom 3 GPL Source Code (?Doom 3 Source Code?).  
-
-Doom 3 Source Code is free software: you can redistribute it and/or modify
-it under the terms of the GNU General Public License as published by
-the Free Software Foundation, either version 3 of the License, or
-(at your option) any later version.
-
-Doom 3 Source Code is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-GNU General Public License for more details.
-
-You should have received a copy of the GNU General Public License
-along with Doom 3 Source Code.  If not, see <http://www.gnu.org/licenses/>.
-
-In addition, the Doom 3 Source Code is also subject to certain additional terms. You should have received a copy of these additional terms immediately following the terms and conditions of the GNU General Public License which accompanied the Doom 3 Source Code.  If not, please request a copy in writing from id Software at the address below.
-
-If you have questions concerning this license or the applicable additional terms, you may contact in writing id Software LLC, c/o ZeniMax Media Inc., Suite 120, Rockville, Maryland 20850 USA.
-
-===========================================================================
-*/
 
 #ifndef __STRPOOL_H__
 #define __STRPOOL_H__
@@ -75,6 +48,18 @@ public:
 	const idPoolStr *	CopyString( const idPoolStr *poolStr );
 	void				Clear( void );
 
+// RAVEN BEGIN
+// mwhitlock: Dynamic memory consolidation
+#if defined(_RV_MEM_SYS_SUPPORT)
+	void				SetAllocatorHeap ( rvHeap* heap )
+	{
+		assert(heap);
+		pool.SetAllocatorHeap(heap);
+		poolHash.SetAllocatorHeap(heap);
+	}
+#endif
+// RAVEN END
+
 private:
 	bool				caseSensitive;
 	idList<idPoolStr *>	pool;
@@ -116,7 +101,19 @@ ID_INLINE const idPoolStr *idStrPool::AllocString( const char *string ) {
 		}
 	}
 
+// RAVEN BEGIN
+// mwhitlock: Dynamic memory consolidation
+#if defined(_RV_MEM_SYS_SUPPORT)
+	RV_PUSH_SYS_HEAP_ID(RV_HEAP_ID_PERMANENT);
+#endif
+// RAVEN END
 	poolStr = new idPoolStr;
+// RAVEN BEGIN
+// mwhitlock: Dynamic memory consolidation
+#if defined(_RV_MEM_SYS_SUPPORT)
+	RV_POP_HEAP();
+#endif
+// RAVEN END
 	*static_cast<idStr *>(poolStr) = string;
 	poolStr->pool = this;
 	poolStr->numUsers = 1;

@@ -1,30 +1,3 @@
-/*
-===========================================================================
-
-Doom 3 GPL Source Code
-Copyright (C) 1999-2011 id Software LLC, a ZeniMax Media company. 
-
-This file is part of the Doom 3 GPL Source Code (?Doom 3 Source Code?).  
-
-Doom 3 Source Code is free software: you can redistribute it and/or modify
-it under the terms of the GNU General Public License as published by
-the Free Software Foundation, either version 3 of the License, or
-(at your option) any later version.
-
-Doom 3 Source Code is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-GNU General Public License for more details.
-
-You should have received a copy of the GNU General Public License
-along with Doom 3 Source Code.  If not, see <http://www.gnu.org/licenses/>.
-
-In addition, the Doom 3 Source Code is also subject to certain additional terms. You should have received a copy of these additional terms immediately following the terms and conditions of the GNU General Public License which accompanied the Doom 3 Source Code.  If not, please request a copy in writing from id Software at the address below.
-
-If you have questions concerning this license or the applicable additional terms, you may contact in writing id Software LLC, c/o ZeniMax Media Inc., Suite 120, Rockville, Maryland 20850 USA.
-
-===========================================================================
-*/
 
 #ifndef __HASHTABLE_H__
 #define __HASHTABLE_H__
@@ -96,7 +69,25 @@ ID_INLINE idHashTable<Type>::idHashTable( int newtablesize ) {
 	tablesize = newtablesize;
 	assert( tablesize > 0 );
 
+// RAVEN BEGIN
+// mwhitlock: Dynamic memory consolidation
+#if defined(_RV_MEM_SYS_SUPPORT_CONTAINERS)
+	bool ok=rvPushHeapContainingMemory(this);
+#endif
+// RAVEN END
+
 	heads = new hashnode_s *[ tablesize ];
+
+// RAVEN BEGIN
+// mwhitlock: Dynamic memory consolidation
+#if defined(_RV_MEM_SYS_SUPPORT_CONTAINERS)
+	if(ok)
+	{
+		RV_POP_HEAP();
+	}
+#endif
+// RAVEN END
+
 	memset( heads, 0, sizeof( *heads ) * tablesize );
 
 	numentries		= 0;
@@ -117,6 +108,13 @@ ID_INLINE idHashTable<Type>::idHashTable( const idHashTable<Type> &map ) {
 
 	assert( map.tablesize > 0 );
 
+// RAVEN BEGIN
+// mwhitlock: Dynamic memory consolidation
+#if defined(_RV_MEM_SYS_SUPPORT_CONTAINERS)
+	bool ok=rvPushHeapContainingMemory(this);
+#endif
+// RAVEN END
+
 	tablesize		= map.tablesize;
 	heads			= new hashnode_s *[ tablesize ];
 	numentries		= map.numentries;
@@ -134,6 +132,16 @@ ID_INLINE idHashTable<Type>::idHashTable( const idHashTable<Type> &map ) {
 			prev = &( *prev )->next;
 		}
 	}
+
+// RAVEN BEGIN
+// mwhitlock: Dynamic memory consolidation
+#if defined(_RV_MEM_SYS_SUPPORT_CONTAINERS)
+	if(ok)
+	{
+		RV_POP_HEAP();
+	}
+#endif
+// RAVEN END
 }
 
 /*
@@ -201,8 +209,25 @@ ID_INLINE void idHashTable<Type>::Set( const char *key, Type &value ) {
 
 	numentries++;
 
+// RAVEN BEGIN
+// mwhitlock: Dynamic memory consolidation
+#if defined(_RV_MEM_SYS_SUPPORT_CONTAINERS)
+	bool ok=rvPushHeapContainingMemory(this);
+#endif
+// RAVEN END
+
 	*nextPtr = new hashnode_s( key, value, heads[ hash ] );
 	(*nextPtr)->next = node;
+
+// RAVEN BEGIN
+// mwhitlock: Dynamic memory consolidation
+#if defined(_RV_MEM_SYS_SUPPORT_CONTAINERS)
+	if(ok)
+	{
+		RV_POP_HEAP();
+	}
+#endif
+// RAVEN END
 }
 
 /*
@@ -362,10 +387,6 @@ ID_INLINE int idHashTable<Type>::Num( void ) const {
 	return numentries;
 }
 
-#if defined(ID_TYPEINFO)
-#define __GNUC__ 99
-#endif
-
 #if !defined(__GNUC__) || __GNUC__ < 4
 /*
 ================
@@ -395,10 +416,6 @@ int idHashTable<Type>::GetSpread( void ) const {
 	}
 	return 100 - (error * 100 / numentries);
 }
-#endif
-
-#if defined(ID_TYPEINFO)
-#undef __GNUC__
 #endif
 
 #endif /* !__HASHTABLE_H__ */

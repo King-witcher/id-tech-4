@@ -1,30 +1,3 @@
-/*
-===========================================================================
-
-Doom 3 GPL Source Code
-Copyright (C) 1999-2011 id Software LLC, a ZeniMax Media company. 
-
-This file is part of the Doom 3 GPL Source Code (?Doom 3 Source Code?).  
-
-Doom 3 Source Code is free software: you can redistribute it and/or modify
-it under the terms of the GNU General Public License as published by
-the Free Software Foundation, either version 3 of the License, or
-(at your option) any later version.
-
-Doom 3 Source Code is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-GNU General Public License for more details.
-
-You should have received a copy of the GNU General Public License
-along with Doom 3 Source Code.  If not, see <http://www.gnu.org/licenses/>.
-
-In addition, the Doom 3 Source Code is also subject to certain additional terms. You should have received a copy of these additional terms immediately following the terms and conditions of the GNU General Public License which accompanied the Doom 3 Source Code.  If not, please request a copy in writing from id Software at the address below.
-
-If you have questions concerning this license or the applicable additional terms, you may contact in writing id Software LLC, c/o ZeniMax Media Inc., Suite 120, Rockville, Maryland 20850 USA.
-
-===========================================================================
-*/
 
 #ifndef __WINDING_H__
 #define __WINDING_H__
@@ -55,6 +28,9 @@ public:
 					// add a point to the end of the winding point array
 	idWinding &		operator+=( const idVec3 &v );
 	idWinding &		operator+=( const idVec5 &v );
+// RAVEN BEGIN
+	idWinding &		operator+=( const idDrawVert &dv );
+// RAVEN END
 	void			AddPoint( const idVec3 &v );
 	void			AddPoint( const idVec5 &v );
 
@@ -98,6 +74,11 @@ public:
 
 	float			GetArea( void ) const;
 	idVec3			GetCenter( void ) const;
+
+// RAVEN BEGIN
+// scork: Splash Damage's light-resize code
+	idVec3			GetNormal( void ) const;
+// RAVEN END
 	float			GetRadius( const idVec3 &center ) const;
 	void			GetPlane( idVec3 &normal, float &dist ) const;
 	void			GetPlane( idPlane &plane ) const;
@@ -219,6 +200,17 @@ ID_INLINE idWinding &idWinding::operator+=( const idVec5 &v ) {
 	return *this;
 }
 
+// RAVEN BEGIN
+ID_INLINE idWinding &idWinding::operator+=( const idDrawVert &dv ) {
+	if ( !EnsureAlloced(numPoints+1, true) ) {
+		return *this;
+	}
+	p[numPoints] = idVec5( dv.xyz, dv.st );
+	numPoints++;
+	return *this;
+}
+// RAVEN END
+
 ID_INLINE void idWinding::AddPoint( const idVec3 &v ) {
 	if ( !EnsureAlloced(numPoints+1, true) ) {
 		return;
@@ -248,6 +240,10 @@ ID_INLINE void idWinding::SetNumPoints( int n ) {
 
 ID_INLINE void idWinding::Clear( void ) {
 	numPoints = 0;
+	// RAVENBEGIN
+	// cdr: need to clear the allocated size too, or we wont' be able to readd points
+	allocedSize = 0;
+	// RAVENEND
 	delete[] p;
 	p = NULL;
 }

@@ -1,30 +1,3 @@
-/*
-===========================================================================
-
-Doom 3 GPL Source Code
-Copyright (C) 1999-2011 id Software LLC, a ZeniMax Media company. 
-
-This file is part of the Doom 3 GPL Source Code (?Doom 3 Source Code?).  
-
-Doom 3 Source Code is free software: you can redistribute it and/or modify
-it under the terms of the GNU General Public License as published by
-the Free Software Foundation, either version 3 of the License, or
-(at your option) any later version.
-
-Doom 3 Source Code is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-GNU General Public License for more details.
-
-You should have received a copy of the GNU General Public License
-along with Doom 3 Source Code.  If not, see <http://www.gnu.org/licenses/>.
-
-In addition, the Doom 3 Source Code is also subject to certain additional terms. You should have received a copy of these additional terms immediately following the terms and conditions of the GNU General Public License which accompanied the Doom 3 Source Code.  If not, please request a copy in writing from id Software at the address below.
-
-If you have questions concerning this license or the applicable additional terms, you may contact in writing id Software LLC, c/o ZeniMax Media Inc., Suite 120, Rockville, Maryland 20850 USA.
-
-===========================================================================
-*/
 
 #include "../precompiled.h"
 #pragma hdrstop
@@ -46,6 +19,12 @@ void idHashIndex::Init( const int initialHashSize, const int initialIndexSize ) 
 	granularity = DEFAULT_HASH_GRANULARITY;
 	hashMask = hashSize - 1;
 	lookupMask = 0;
+// RAVEN BEGIN
+// mwhitlock: Dynamic memory consolidation
+#if defined(_RV_MEM_SYS_SUPPORT)
+	allocatorHeap = 0;
+#endif
+// RAVEN END
 }
 
 /*
@@ -57,6 +36,17 @@ void idHashIndex::Allocate( const int newHashSize, const int newIndexSize ) {
 	assert( idMath::IsPowerOfTwo( newHashSize ) );
 
 	Free();
+
+// RAVEN BEGIN
+// mwhitlock: Dynamic memory consolidation
+#if defined(_RV_MEM_SYS_SUPPORT)
+	if(allocatorHeap)
+	{
+		RV_PUSH_HEAP_PTR(allocatorHeap);
+	}
+#endif
+// RAVEN END
+
 	hashSize = newHashSize;
 	hash = new int[hashSize];
 	memset( hash, 0xff, hashSize * sizeof( hash[0] ) );
@@ -65,6 +55,16 @@ void idHashIndex::Allocate( const int newHashSize, const int newIndexSize ) {
 	memset( indexChain, 0xff, indexSize * sizeof( indexChain[0] ) );
 	hashMask = hashSize - 1;
 	lookupMask = -1;
+
+// RAVEN BEGIN
+// mwhitlock: Dynamic memory consolidation
+#if defined(_RV_MEM_SYS_SUPPORT)
+	if(allocatorHeap)
+	{
+		RV_POP_HEAP();
+	}
+#endif
+// RAVEN END
 }
 
 /*
@@ -109,7 +109,29 @@ void idHashIndex::ResizeIndex( const int newIndexSize ) {
 	}
 
 	oldIndexChain = indexChain;
+
+// RAVEN BEGIN
+// mwhitlock: Dynamic memory consolidation
+#if defined(_RV_MEM_SYS_SUPPORT)
+	if(allocatorHeap)
+	{
+		RV_PUSH_HEAP_PTR(allocatorHeap);
+	}
+#endif
+// RAVEN END
+
 	indexChain = new int[newSize];
+
+// RAVEN BEGIN
+// mwhitlock: Dynamic memory consolidation
+#if defined(_RV_MEM_SYS_SUPPORT)
+		if(allocatorHeap)
+		{
+			RV_POP_HEAP();
+		}
+#endif
+// RAVEN END
+
 	memcpy( indexChain, oldIndexChain, indexSize * sizeof(int) );
 	memset( indexChain + indexSize, 0xff, (newSize - indexSize) * sizeof(int) );
 	delete[] oldIndexChain;
@@ -129,7 +151,29 @@ int idHashIndex::GetSpread( void ) const {
 	}
 
 	totalItems = 0;
+
+// RAVEN BEGIN
+// mwhitlock: Dynamic memory consolidation
+#if defined(_RV_MEM_SYS_SUPPORT)
+	if(allocatorHeap)
+	{
+		RV_PUSH_HEAP_PTR(allocatorHeap);
+	}
+#endif
+// RAVEN END
+
 	numHashItems = new int[hashSize];
+
+// RAVEN BEGIN
+// mwhitlock: Dynamic memory consolidation
+#if defined(_RV_MEM_SYS_SUPPORT)
+	if(allocatorHeap)
+	{
+		RV_POP_HEAP();
+	}
+#endif
+// RAVEN END
+
 	for ( i = 0; i < hashSize; i++ ) {
 		numHashItems[i] = 0;
 		for ( index = hash[i]; index >= 0; index = indexChain[index] ) {
@@ -153,3 +197,14 @@ int idHashIndex::GetSpread( void ) const {
 	delete[] numHashItems;
 	return 100 - (error * 100 / totalItems);
 }
+
+// RAVEN BEGIN
+// mwhitlock: Dynamic memory consolidation
+#if defined(_RV_MEM_SYS_SUPPORT)
+void idHashIndex::SetAllocatorHeap ( rvHeap* heap )
+{
+	assert(heap);
+	allocatorHeap = heap;
+}
+#endif
+// RAVEN END

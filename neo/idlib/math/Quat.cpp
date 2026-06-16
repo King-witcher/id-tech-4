@@ -1,30 +1,3 @@
-/*
-===========================================================================
-
-Doom 3 GPL Source Code
-Copyright (C) 1999-2011 id Software LLC, a ZeniMax Media company. 
-
-This file is part of the Doom 3 GPL Source Code (?Doom 3 Source Code?).  
-
-Doom 3 Source Code is free software: you can redistribute it and/or modify
-it under the terms of the GNU General Public License as published by
-the Free Software Foundation, either version 3 of the License, or
-(at your option) any later version.
-
-Doom 3 Source Code is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-GNU General Public License for more details.
-
-You should have received a copy of the GNU General Public License
-along with Doom 3 Source Code.  If not, see <http://www.gnu.org/licenses/>.
-
-In addition, the Doom 3 Source Code is also subject to certain additional terms. You should have received a copy of these additional terms immediately following the terms and conditions of the GNU General Public License which accompanied the Doom 3 Source Code.  If not, please request a copy in writing from id Software at the address below.
-
-If you have questions concerning this license or the applicable additional terms, you may contact in writing id Software LLC, c/o ZeniMax Media Inc., Suite 120, Rockville, Maryland 20850 USA.
-
-===========================================================================
-*/
 
 #include "../precompiled.h"
 #pragma hdrstop
@@ -158,6 +131,8 @@ Spherical linear interpolation between two quaternions.
 =====================
 */
 idQuat &idQuat::Slerp( const idQuat &from, const idQuat &to, float t ) {
+#ifdef _XENON
+#else
 	idQuat	temp;
 	float	omega, cosom, sinom, scale0, scale1;
 
@@ -187,9 +162,9 @@ idQuat &idQuat::Slerp( const idQuat &from, const idQuat &to, float t ) {
 	if ( ( 1.0f - cosom ) > 1e-6f ) {
 #if 0
 		omega = acos( cosom );
-		sinom = 1.0f / sin( omega );
-		scale0 = sin( ( 1.0f - t ) * omega ) * sinom;
-		scale1 = sin( t * omega ) * sinom;
+		sinom = 1.0f / idMath::Sin( omega );
+		scale0 = idMath::Sin( ( 1.0f - t ) * omega ) * sinom;
+		scale1 = idMath::Sin( t * omega ) * sinom;
 #else
 		scale0 = 1.0f - cosom * cosom;
 		sinom = idMath::InvSqrt( scale0 );
@@ -204,6 +179,7 @@ idQuat &idQuat::Slerp( const idQuat &from, const idQuat &to, float t ) {
 
 	*this = ( scale0 * from ) + ( scale1 * temp );
 	return *this;
+#endif
 }
 
 /*
